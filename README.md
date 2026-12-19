@@ -222,8 +222,9 @@ Claim a row before you start, so two agents never edit the same file.
 |---|---|
 | Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~59 |
 | Bonus (hepatocytes) | **~3.6 / 9, unconditional.** Organizers named `hepa` and score it from the main submission's `rel_hepa` column if no specialist beats it — ours does not ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)). Ship no separate artefact |
-| Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
+| Best out-of-fold score | **35.80 / 75** (`two_stage_struct_cc`, [EXP-014](docs/experiments/EXP-014-cross-cell-and-negatives.md)), against 35.72 `two_stage_struct_xgb` and 35.66 `two_stage_struct`. None of these gaps is significant — the cross-cell gain is p = 0.163, the XGBoost one p = 0.54. The reproducible part is per-cell: `mtubes` AUPRC 0.5016 → 0.5093 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
+| Structure is cell-type-specific | Myotube and T-cell actives lose **0.87–1.01 log2** when dinucleotide-shuffled and fold 3.5–4.0 sd below composition-matched controls; hepatocytes lose **+0.013** and separate not at all. Secondary structure drives two cell types and not the third ([EXP-015](docs/experiments/EXP-015-adr0002-structure-shuffle.md)) |
 | Open decisions | none — all ten accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Biggest reachable gain | **block 4's myotube/T-cell pair: ρ 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth +2.89** ([EXP-008](docs/experiments/EXP-008-headroom.md)) |
