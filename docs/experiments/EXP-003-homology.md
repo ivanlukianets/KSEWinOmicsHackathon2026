@@ -54,10 +54,16 @@ hepatocytes move the other way — consistent with the anti-correlation in ADR-0
 Ranking among actives does **not** improve when a relative is available; for T cells it is clearly
 worse. Two consequences:
 
-- **Good news for the application.** Performance does not collapse on novel sequences. 1,376 of
-  1,686 rows sit below 0.80 similarity, so our grouped CV already measures mostly the
-  metagenomic-screening regime. That is worth saying in the presentation rather than conceding it
-  as a limitation.
+- **~~Good news for the application.~~ WITHDRAWN 2026-12-19 — do not use this in the presentation.**
+  The original claim was that performance does not collapse on novel sequences, since 1,376 of
+  1,686 rows sit below 0.80 similarity, so grouped CV already measures the metagenomic-screening
+  regime. [EXP-019](EXP-019-family-confound.md) shows the homology buckets **are the virus-family
+  split under another name**: the low-homology bucket is 30 % Picornaviridae and the high-homology
+  bucket 93 %. Low homology looks easy because it is mostly the across-family question, which is
+  nearly trivial here; high homology looks hard because it is the within-family question. The
+  defensible statement is the within-family lift of 0.287, which holds family constant. An
+  examiner who checks the composition of those buckets would find this, so it is retired rather
+  than softened.
 - **Stage 1 cannot rank myotube actives at all** (ρ ≈ −0.07 and −0.03, i.e. nothing, in both
   bands). The 207 myotube actives are a near-identical group; detecting them is easy and ordering
   them is untouched. That is where block 2's missing points are.

@@ -72,10 +72,12 @@ Then the part most teams will not have:
 | **Total** | **35.80 / 75** |
 
 **Do not hide block 3.** Say it plainly and explain it, because the explanation is a result:
-block 3 pays only when RMSE among actives beats a published threshold, and we measured that for
-myotubes the best achievable RMSE (0.66) sits above the threshold (0.49). **It is not reachable by
-this or any model of this shape** — we proved it rather than assumed it, and stopped spending
-effort there.
+block 3 pays only when RMSE among actives beats a published threshold, and **its ceiling is 0.00,
+measured across the whole range of calibration rather than projected** — the myotube optimum
+bottoms out at RMSE 0.66 against a 0.49 threshold, hepatocytes get *worse* as you shrink, and even
+a per-cell affine calibration yields 0.036 points. Buying block 3 would need Pearson *r* among
+hepatocyte actives to rise from 0.468 to about 0.55. We proved the block is closed instead of
+assuming it, and stopped spending effort there. *(EXP-017)*
 
 ## Slide 5 — The science: structure matters in two cell types and not the third
 
@@ -96,7 +98,7 @@ sequence length carries nothing there (−0.04). *(EXP-015, EXP-012)*
 
 ## Slide 6 — Limitations and failure modes
 
-Four, each with a number.
+Five, each with a number.
 
 **1. One number cannot serve block 1 and block 4 at once.** Demonstrated three separate ways: a
 dedicated classifier gained 0.18 on accuracy and lost **4.4** on discrimination; floor-clipping
@@ -120,7 +122,18 @@ and cannot order them. At n = 1,686 the binding constraint is the data, not the 
 **3. Myotube ranking is almost entirely sequence length.** ρ = 0.185, and `len()` alone gives
 **0.167**. We are barely beating one number. *(EXP-012)*
 
-**4. The largest remaining gap needs information we do not have.** Block 4's shortfall is one pair
+**4. Detection in two cell types leans on one virus family.** ~204 of the 207 myotube actives are
+Picornaviridae, and every other family is **0.0 %** active there; hepatocytes are the opposite, with
+every family 41–86 % active. So block 1 in myotubes and T cells is substantially the question *"is
+this a picornaviral IRES?"*. It is not the whole signal — holding family constant, myotube lift is
+0.287 against 0.421 overall, so about a third of it is the family axis and the rest is real
+within-family discrimination. **A benchmark with a different family mix would move block 1**, and
+the honest bound is ~0.9 of the 7 points for that cell type, not a collapse. *(EXP-019)*
+
+> Caveat to state if asked: `family` is inferred rather than sourced. Length and GC separability
+> do not depend on that labelling and point the same way.
+
+**5. The largest remaining gap needs information we do not have.** Block 4's shortfall is one pair
 — myotubes vs T cells, ρ(Δ) 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth **+2.89**.
 Cause: every feature we have is a function of the sequence alone, so the same sequence hands all
 three heads an identical vector; the only thing separating the myotube head from the T-cell head is

@@ -225,9 +225,10 @@ Claim a row before you start, so two agents never edit the same file.
 | Best out-of-fold score | **35.80 / 75** (`two_stage_struct_cc`, [EXP-014](docs/experiments/EXP-014-cross-cell-and-negatives.md)), against 35.72 `two_stage_struct_xgb` and 35.66 `two_stage_struct`. None of these gaps is significant — the cross-cell gain is p = 0.163, the XGBoost one p = 0.54. The reproducible part is per-cell: `mtubes` AUPRC 0.5016 → 0.5093 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
 | Presentation material | [`docs/results/presentation-brief.md`](docs/results/presentation-brief.md) — seven slides, the four limitations with numbers, Q&A prep, and the figures that must not be misquoted |
+| Detection leans on one virus family | ~204 of 207 myotube actives are Picornaviridae and every other family is 0.0 % active there; within the family, myotube lift falls 0.421 → 0.287. A benchmark with a different family mix would move block 1 ([EXP-019](docs/experiments/EXP-019-family-confound.md)) |
 | Deep learning, tried three ways | From scratch ([EXP-011](docs/experiments/EXP-011-cnn-sequence-view.md), 20.29), frozen RNA-FM ([EXP-013](docs/experiments/EXP-013-rna-lm-embeddings.md), 34.12 against a 33.90 noise control) and fine-tuned RNA-FM ([EXP-016](docs/experiments/EXP-016-rnafm-finetuned.md), 29.28 standalone, +0.03 blended). All three at or below counting k-mers — the limit is the assay and n, not the model class |
 | Structure is cell-type-specific | Myotube and T-cell actives lose **0.87–1.01 log2** when dinucleotide-shuffled and fold 3.5–4.0 sd below composition-matched controls; hepatocytes lose **+0.013** and separate not at all. Secondary structure drives two cell types and not the third ([EXP-015](docs/experiments/EXP-015-adr0002-structure-shuffle.md)) |
-| Open decisions | none — all ten accepted |
+| Open decisions | **one**: [0013](docs/decisions/ADR-0013-detector-head.md) — the detector head is the only measured gain still unclaimed, pending a re-run on the current best model |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Biggest reachable gain | **block 4's myotube/T-cell pair: ρ 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth +2.89** ([EXP-008](docs/experiments/EXP-008-headroom.md)) |
 | Cheapest gain | a per-cell intercept, +0.14, free — and hepatocyte AUPRC, worth twice myotube AUPRC per unit because π is 0.56 there |
@@ -256,6 +257,9 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0008](docs/decisions/ADR-0008-itaf-expression-features.md) | ITAF expression features | **accepted** | Ivan / Andrii | reverses ADR-0006 on the extension dataset: block 4's gap needs cell-type-specific inputs, which sequence-only features cannot give |
 | [0009](docs/decisions/ADR-0009-learned-sequence-representation.md) | Learned sequence representation (1D CNN) | **accepted** | Andris | pre-registered bar, rule fired, CNN rejected at 20.29/75; `torch` stays out of `environment.yml` |
 | [0010](docs/decisions/ADR-0010-block4-pins-the-value-scale.md) | Block 4 pins the value scale | **accepted** | Andris | reparameterisation closed as a family: five attempts, block 4 charged for every gain |
+| [0011](docs/decisions/ADR-0011-kappa-shrinkage.md) | Shrink toward κ; close block 3 | **accepted** | Stiven | the centre was mis-set and the fix is free, but block 3's ceiling is **0.00** — measured, not projected. Stop sweeping scales |
+| [0012](docs/decisions/ADR-0012-fit-the-scored-metric.md) | Fit the scored metric | **accepted** | Stiven | rank targets, two-way transfer and delta heads all inside fold noise — rejected; keep the monotone-projection trick |
+| [0013](docs/decisions/ADR-0013-detector-head.md) | Detector head in stage 1 | proposed | Stiven | γ = 0.25 gives **+0.48 paired over 4 seeds** on `two_stage_cw`; needs re-measuring on `two_stage_struct_cc` before it ships |
 
 ---
 
@@ -435,8 +439,10 @@ anything we leave out.
 - `organism` / `family` / `taxonomy` are inferred, so any taxonomy-aware feature inherits that error.
 - 1,522 clusters is small for structure-aware models; fold-to-fold spread is ~1 point, so small
   gains are not gains.
-- Block 3 scores 0.00 and is projected to reach only ~1.7 of 15 on the benchmark at today's
-  within-active ρ. We should say this plainly rather than let an examiner find it.
+- Block 3 scores 0.00 of 15 and **its ceiling is 0.00**, measured rather than projected
+  ([EXP-017](docs/experiments/EXP-017-block3-ceiling.md)). No scale or shrinkage parameter changes
+  it; even a per-cell affine calibration, which costs block 4 more than it returns, yields 0.036.
+  Buying block 3 needs Pearson *r* among hepatocyte actives to rise from 0.468 to ~0.55.
 - The blend parameters are tuned on out-of-fold predictions, which biases the headline by ~+0.4;
   the honest number is 34.4 ± 0.6.
 - Homology is currently a 5-mer k-mer proxy, not a real alignment search. Measured as a deliberate
