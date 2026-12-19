@@ -376,6 +376,11 @@ them: `scripts/analyze_calibration.py` (ADR-0004), `scripts/analyze_homology.py`
 
 ### Submission-day runbook
 
+> Timings, edge cases and the 11:00 decision rule are measured in
+> [`docs/submission-runbook.md`](docs/submission-runbook.md). The one thing to do **tonight**, not
+> tomorrow: `python scripts/warm_structure_cache.py` on the machine that will submit — the cache
+> lives in git-ignored `work/` and does not travel with a clone, and cold it costs ~21 min.
+
 `Submission/submission_template.csv` is an **empty shell** — 270 blank rows showing the shape to
 match. It is not an input, and pointing `predict.py` at it fails with a message saying so. The real
 benchmark CSV comes from the organizers.
