@@ -87,16 +87,21 @@ block 3 alone, with no risk to the other 60 points and no selection-bias concern
 else moves. Per-cell scales are *not* invariant — that is exactly why ADR-0004 rejected them, at a
 measured cost of 2.28 on block 4. Do not revisit that.
 
-Be warned that both ends of the sweep are bad, which is why this is a bounded win rather than 15
-points: shrink to zero and you get the constant-κ baseline, whose RMSE sits above `R_hi` and scores
-0; leave it wide and RMSE is 1.13 against an `R_hi` of 0.49. The optimum is in between and projects
-to roughly 2 points. **Either outcome is worth having** — you bank the points, or you close a
-15-point block with evidence, which is presentation material for Stiven either way. Write it up in
-`docs/experiments/` whichever way it falls.
+**That sweep is already run — do not repeat it.** [EXP-006](docs/experiments/EXP-006-block3-ceiling.md)
+swept the shared scale over the whole range and block 3 stayed at exactly 0.000 throughout. Both
+ends are bad and so is the middle: the myotube optimum bottoms out at RMSE 0.66 against an `R_hi`
+of 0.49, and hepatocytes — the only cell type close to its `R_hi` — get *worse* as you shrink.
+The ceiling over **any** affine calibration is 0.036 points. Block 3 is closed at zero under
+[ADR-0008](docs/decisions/ADR-0008-kappa-shrinkage.md); the evidence is the presentation material
+the sweep was supposed to produce. Go straight to the classifier.
 
-Then the **block-1 classifier**: accuracy is `12.86 / 21` with myotube AUPRC at `0.497`, the largest
-remaining automatic upside at roughly +3. A dedicated classifier rank-blended into stage 1, not a
-replacement for it.
+Then the **block-1 classifier** — and it is already built and measured on `two_stage_cw`:
+[EXP-009](docs/experiments/EXP-009-detector-head.md), `src/ires/models/detect_classifier.py`,
+**+0.477 paired over four seeds** at `gamma = 0.25`. Two things it changes about the plan:
+the gain is **+0.5, not +3**, and **myotube AUPRC does not move at all** (0.4859 → 0.4879) —
+hepatocytes and T cells get it instead. Your job on it is one run: does it stack on
+`two_stage_struct`? You hold the ViennaRNA cache. If it does, the headline goes to roughly 36.2.
+Past `gamma = 0.25` block 4 collapses faster than block 1 rises, so do not raise it.
 
 Your EXP-005 item 3 — folding dinucleotide-shuffled sequences to see whether structure moves the
 hepatocyte delta off `+0.014` — stays open and is still yours, but behind both of the above.
@@ -106,8 +111,10 @@ specialist already exists. Re-tune the blend parameters and the global calibrati
 three-block objective with block 4 dropped. Start after Marko's branch merges, or expect to re-run.
 
 **Stiven:** lead with the measured negative results — the dinucleotide-shuffle control landing at
-exactly 0.500, the hepatocyte head being composition-only, performance holding on low-homology
-sequences (the real screening regime), and nested selection showing our own 34.8 was really 34.4.
+exactly 0.500, the hepatocyte head being composition-only, block 3's ceiling measured at 0.00
+(EXP-006), the family confound in block 1 (EXP-008), and nested selection showing our own 34.8 was
+really 34.4. **Drop the low-homology robustness point**: EXP-008 shows those buckets are the
+family split in disguise, and an examiner who checks will find it.
 The brief explicitly rewards "an explicit list of limitations and failure modes", and measured ones
 are rare.
 
@@ -138,7 +145,7 @@ Claim a row before you start, so two agents never edit the same file.
 |---|---|
 | Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
 | Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77, reproduced at 35.73 — run-to-run noise. Honest figure under nested stage-2 selection: **35.58** |
-| Open decisions | none — all seven accepted |
+| Open decisions | **three proposed**: [0008](docs/decisions/ADR-0008-kappa-shrinkage.md) (close block 3 at zero), [0009](docs/decisions/ADR-0009-fit-the-scored-metric.md) (reject three metric-fitting changes), [0010](docs/decisions/ADR-0010-detector-head.md) (detector head, **+0.48 paired over four seeds**). All three carry measurements; all three need a reviewer |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
 | Known blind spot | the hepatocyte head is reading composition only ([EXP-004](docs/experiments/EXP-004-negative-set-controls.md)) |
@@ -163,6 +170,9 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | **accepted** | Ivan | keep the 5-mer kNN; no MMseqs2 until a learned feature beats it on myotubes; separate heads mandatory |
 | [0006](docs/decisions/ADR-0006-effort-allocation.md) | Where we spend the remaining time | **accepted** | Ivan | submission first, then presentation (15 pts) and bonus (9 pts); block 3 is a mirage worth ~2 |
 | [0007](docs/decisions/ADR-0007-reopen-adr0005-mtubes.md) | Reopen ADR-0005 on myotubes | **accepted** | Marko | learned stage 2 beat the 0.263 trigger; keep `knn_k5` in the ensemble, keep MMseqs2/BLAST deferred |
+| [0008](docs/decisions/ADR-0008-kappa-shrinkage.md) | Shrink toward κ; close block 3 | proposed | Stiven | the centre was wrong and the fix is free, but block 3's ceiling is 0.00 — stop sweeping scales |
+| [0009](docs/decisions/ADR-0009-fit-the-scored-metric.md) | Fit the scored metric | proposed | Stiven | rank targets, cross-cell transfer and delta heads all measured inside the fold noise — reject all three, keep the monotone-projection trick |
+| [0010](docs/decisions/ADR-0010-detector-head.md) | Detector head in stage 1 | proposed | Stiven | blend a balanced classifier at γ = 0.25: **+0.48 paired, 4/4 seeds**; needs a re-run on `two_stage_struct` before it reaches the submission |
 
 ---
 
@@ -342,8 +352,16 @@ anything we leave out.
 - `organism` / `family` / `taxonomy` are inferred, so any taxonomy-aware feature inherits that error.
 - 1,522 clusters is small for structure-aware models; fold-to-fold spread is ~1 point, so small
   gains are not gains.
-- Block 3 scores 0.00 and is projected to reach only ~1.7 of 15 on the benchmark at today's
-  within-active ρ. We should say this plainly rather than let an examiner find it.
+- Block 3 scores 0.00 of 15 and **its ceiling is 0.00**, measured rather than projected
+  ([EXP-006](docs/experiments/EXP-006-block3-ceiling.md)). No scale or shrinkage parameter can
+  change that: even a per-cell affine calibration, which the rules do not allow, yields 0.036
+  points. Buying block 3 needs Pearson `r` among hepatocyte actives to rise from 0.468 to ~0.55.
+- Detection in myotubes and T cells leans heavily on **one virus family**: ~204 of 207 myotube
+  actives are Picornaviridae and every other family is 0.0 % active there, while length alone
+  separates at rank AUC 0.745. Scored inside that family, where the label carries nothing, myotube
+  lift falls from 0.421 to 0.287 — so about a third of block 1's myotube signal is the family
+  axis, worth ~0.9 of its 7 points if the benchmark were all-Picornaviridae
+  ([EXP-008](docs/experiments/EXP-008-family-confound.md)).
 - The blend parameters are tuned on out-of-fold predictions, which biases the headline by ~+0.4;
   the honest number is 34.4 ± 0.6.
 - Homology is currently a 5-mer k-mer proxy, not a real alignment search. Measured as a deliberate
@@ -351,6 +369,11 @@ anything we leave out.
 - We cannot measure the high-homology regime: grouped folds leave only 7 out-of-fold rows above
   0.90 similarity to their training fold. If the benchmark holds near-duplicates of training
   sequences, our estimate is conservative there.
+- **Do not claim low-homology robustness.** Scoring by similarity bucket looks like good news —
+  myotube lift 0.428 below 0.80 similarity against 0.181 in the 0.80–0.90 bucket — but the
+  buckets are the family split in disguise: 30 % Picornaviridae below 0.80, 93 % above it
+  ([EXP-008](docs/experiments/EXP-008-family-confound.md)). The defensible generalisation number
+  is the within-family lift, 0.287.
 - Stage 1 has no within-active ordering signal in myotubes at all (ρ ≈ −0.03). Detection there is
   easy and ranking is untouched.
 - The hepatocyte head is reading composition: shuffling a true active while holding its
