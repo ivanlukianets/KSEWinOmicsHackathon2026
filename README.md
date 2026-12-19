@@ -67,7 +67,7 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 | Who | Task | Why it is theirs | Files |
 |---|---|---|---|
 | **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
-| **Marko** | **Separate myotubes from T cells** — ρ(Δlog2) 0.514 for that pair against 0.845 and 0.886 for the hepatocyte pairs | worth **+2.89**, the largest reachable number left; more than his last three experiments combined | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
+| **Marko** | **Re-measure Stiven's detector head on `two_stage_struct_cc`** ([ADR-0013](docs/decisions/ADR-0013-detector-head.md)) | **+0.48 measured over four seeds** on the weaker base — the only unclaimed gain left, and one run decides it. He holds the ViennaRNA cache | `src/ires/models/structure_specialists.py` |
 | **Andrii** | **ITAF expression features** ([ADR-0008](docs/decisions/ADR-0008-itaf-expression-features.md)) | the only route to block 4's +2.89: EXP-010 proved sequence-only features cannot separate myotubes from T cells, whatever the architecture | `src/ires/celltypes/` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
@@ -75,55 +75,41 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 no ViennaRNA dependency, so it cannot fail. Upgrade once Marko confirms live folding works. Then
 review and merge `marko/structure-features`.
 
-**Marko:** EXP-009 (your circular-folding study) is merged, renumbered again — check
-`docs/experiments/` before numbering, we have collided twice. `_warn_fallback()` and `cells=` both
-landed and both are earning their keep.
+**Marko:** EXP-014 and EXP-015 are merged — renumbered again, third time; please check
+`docs/experiments/` before you pick a number. EXP-015 is the best biological result on this project
+and it anchors the presentation: structure matters in two cell types and not the third, shown two
+independent ways with dinucleotide composition held constant.
 
-**Your target has moved, and it is bigger.** Not myotube ρ in general:
-[EXP-008](docs/experiments/EXP-008-headroom.md) shows block 4's shortfall is almost entirely **one
-pair** — myotubes against T cells, ρ(Δlog2) `0.5144`, where the two hepatocyte pairs already reach
-`0.8447` and `0.8862`. Bringing that one pair up to what the others manage is worth **+2.89**, more
-than your last three experiments put together.
+**Your next task is one run, and it is the only unclaimed gain left.** Stiven built a dedicated
+detector blended into stage 1 ([EXP-020](docs/experiments/EXP-020-detector-head.md),
+`src/ires/models/detect_classifier.py`) and measured **+0.48 paired over four seeds** at
+`gamma = 0.25` — almost entirely block 1, costing a stable 0.01–0.04 on block 4. But he measured it
+on `two_stage_cw` at 34.17. **Does it stack on `two_stage_struct_cc` at 35.80?** You own that model
+and you hold the warm ViennaRNA cache, so this is minutes for you and an afternoon for anyone else.
+If it stacks, the headline goes to roughly 36.3 and [ADR-0013](docs/decisions/ADR-0013-detector-head.md)
+moves from proposed to accepted. Do not raise `gamma` past 0.25: block 4 then falls faster than
+block 1 rises.
 
-It has a cause you can work with: myotubes and T cells correlate at **+0.744** in the measurements,
-so their difference is small and noise-dominated, while hepatocytes anti-correlate with both and
-those differences are easy. We are not bad at discrimination — we cannot resolve the two cell types
-that behave alike. Your circular junction features may bear on exactly that, since the question is
-what makes these two differ.
+**I owe you a correction on this one.** I told you the block-1 classifier was closed by your own
+`cb_clf_hs` ablation — best accuracy 13.21, giving back 4.4 on discrimination. That was too strong
+a reading. What your result showed is that a *large* weight cannot pay, not that no weight can.
+Stiven's γ = 0.25 is the same mechanism at a small weight, and it satisfies
+[ADR-0010](docs/decisions/ADR-0010-block4-pins-the-value-scale.md)'s own reopening condition —
+a gain block 4 does not pay for. Your ablation mapped the cliff; his finds the shelf before it.
 
-Two structural hints from the same record. We predict **48.1 %** shared signal across cell types
-where the measurements carry **29.7 %** — half our output sits in a component block 4 cannot score,
-so modelling the shared part and the cell-specific residual separately targets the points directly.
-And do not add raw columns to stage 2 to do it: you have already shown that fails at this sample
-size. Build the myotube-versus-T-cell contrast into the architecture, not the feature count.
+**Two things I asked you for are now cancelled, both by measurement.** The global-scale sweep for
+block 3: [EXP-017](docs/experiments/EXP-017-block3-ceiling.md) swept the whole range and block 3
+stayed at exactly 0.00, hepatocytes get *worse* as you shrink, and even a per-cell affine yields
+0.036. Block 3 is closed at zero. And myotube ρ in general — [EXP-012](docs/experiments/EXP-012-reparameterisation-is-closed.md)
+found `len()` alone gives 0.167 of the 0.185, so there is very little there to win.
 
-**Block 3 is closed, so skip the scale sweep I asked you for.** `R_hi` *is* the κ-predictor's own
-RMSE, so predicting κ for everything lands exactly on the ceiling and scores exactly 0; shrinking
-toward κ approaches 0 from below and can never pass it. Measured in
-[EXP-006](docs/experiments/EXP-006-bonus-specialists.md): the lever is real — it nearly halves
-myotube RMSE, 1.127 → 0.660 — and still earns nothing. Only within-active ρ can buy block 3.
-
-**The block-1 classifier is also closed, by your own ablation.** `cb_clf_hs` reaches accuracy
-`13.21 / 21`, the best we have seen, and gives back `4.4` on discrimination. One submitted number
-per sequence and cell type has to serve all four blocks, so block-1 ranking and block-4 magnitudes
-cannot be separated. That is a hard constraint of the scoring and you have demonstrated it. It
-retires the idea rather than deferring it — good result, write it up as one.
-
-So: **depth on myotubes, not breadth across model families.** ρ there is `0.185` against `0.49` in
-both other cell types, and it *fell* in EXP-007. Myotubes is the only place where both block 1
-(AUPRC `0.50`, the weakest) and block 2 are starved by the same gap, and the warm-up already found
-the structural clue — myotube actives sit in a tight `618–820 nt` band against `327–949` overall,
-which nothing in the feature set currently encodes directly. Length-conditioned or
-band-relative structure features are the obvious attack.
-
-Two reasons to stop widening the model search: your last two experiments returned `+1.57` and then
-`+0.06` (`p = 0.54`), and the stage-2 candidate pool has grown from 8 to about 15, all compared on
-the same out-of-fold predictions. The nested audit bounded that bias at `-0.19` with 8 candidates;
-it grows with the count.
-
-Two small asks: make `_gbm` warn once when it falls back off lightgbm instead of staying silent —
-that silence cost me a bad verification today — and your EXP-005 item 3 (folding shuffled sequences
-to test the hepatocyte delta) is still yours, behind myotubes.
+**If the detector-head run lands quickly, the standing target is still the myotube/T-cell pair** —
+ρ(Δ) 0.514 against 0.845 and 0.886, worth **+2.89**. Three attempts have failed at it: my
+decomposed architecture lost 2.6, your cross-cell transfer bought +0.19 (p = 0.163), and Stiven's
+delta heads lost 1.8. [EXP-010](docs/experiments/EXP-010-decomposed-architecture.md) says why —
+every feature we have is a function of the sequence alone, so the same sequence hands all three
+heads an identical vector. Do not spend the evening on it unless you see something those three
+missed.
 
 **Andrii:** build **ITAF expression features** — [ADR-0008](docs/decisions/ADR-0008-itaf-expression-features.md),
 which reverses ADR-0006's instruction not to touch the extension dataset. Read EXP-010 first; it is
