@@ -93,8 +93,9 @@ def test_a_specialist_never_sees_another_cell_types_labels() -> None:
     """
     captured: dict[str, pd.DataFrame] = {}
 
-    def spy(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
+    def spy(train: pd.DataFrame, test: pd.DataFrame, **kwargs) -> pd.DataFrame:
         captured["train"] = train
+        captured["kwargs"] = kwargs
         return pd.DataFrame(
             {"guid": test["guid"].to_numpy(), **{f"rel_{c}": 1.5 for c in CELL_TYPES}}
         )
@@ -123,6 +124,12 @@ def test_a_specialist_never_sees_another_cell_types_labels() -> None:
     # restriction it was given, which is the part the bonus rule constrains.
     assert len(seen) == 4
     assert seen["log2_mtubes"].notna().all()
+
+    # Cross-cell stacking blends ANOTHER cell type's stage-2 predictions in, so
+    # it would use that cell type's labels -- exactly what the bonus rule bars.
+    # The main task may use it; a specialist may not. Asserted rather than
+    # trusted, because it is one keyword away from being switched on.
+    assert not captured["kwargs"].get("cross_cell_w")
 
 
 def test_scales_fall_back_to_the_shared_default() -> None:

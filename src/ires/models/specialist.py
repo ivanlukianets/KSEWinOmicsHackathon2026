@@ -114,6 +114,12 @@ def fit_scale(y_true: np.ndarray, log2_pred: np.ndarray, cell: str) -> float:
     return float(np.dot(x, d) / denominator)
 
 
+#: Settings the bonus specialists pass to the structure model. Measured on
+#: hepatocytes (EXP-020); the other two cell types inherit them unmeasured, and
+#: only hepatocytes are submitted for the bonus.
+_BONUS_STRUCTURE_KW = dict(use_xgb=True, detector_gamma=0.25)
+
+
 def specialist(cell: str, *, scale: float | None = None, restrict_rows: bool = False):
     """A `PredictFn` for one cell type, trained only on that cell type's labels.
 
@@ -136,7 +142,13 @@ def specialist(cell: str, *, scale: float | None = None, restrict_rows: bool = F
 
     def predict(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
         permitted = training_rows(train, cell) if restrict_rows else train
-        raw = _structure_predict(permitted, test)
+        # EXP-020: the bonus was calling the structure model with the detector
+        # off and XGBoost stage 2 off, both of which it measures positive on.
+        # The bonus has no block 4, so the detector's usual cost there does not
+        # apply -- its cost moves to block 2 instead (EXP-015), and 0.25 is
+        # still the optimum. Measured on hepatocytes, the only cell type the
+        # organizers named for the bonus: +0.080 of 9, sd 0.007, 3/3 seeds.
+        raw = _structure_predict(permitted, test, **_BONUS_STRUCTURE_KW)
 
         target = scale if scale is not None else load_scales()[cell]
         log2_pred = np.log2(raw[f"rel_{cell}"].to_numpy(dtype=float))
