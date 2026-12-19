@@ -1,0 +1,24 @@
+# Pip/uv equivalent of environment.yml, for machines without conda.
+#
+#     uv pip install -r requirements-pip.txt
+#     uv pip install -e .
+#
+# Every pin below was installed from PyPI and verified working: the full test
+# suite passes and `predict.py --model shipping` runs end to end.
+#
+# lightgbm and xgboost are NOT optional. structure_specialists falls back to
+# HistGradientBoosting without them, which silently substitutes a different
+# algorithm -- predict.py refuses to write a submission rather than let that
+# happen (EXP-007). ViennaRNA is required by every structure model.
+#
+# The conda package `viennarna` is `ViennaRNA` on PyPI and imports as `RNA`.
+
+numpy>=2.1
+pandas>=2.2
+scipy>=1.14
+scikit-learn>=1.5
+matplotlib>=3.9
+biopython>=1.84
+lightgbm==4.7.0
+xgboost==3.4.1
+ViennaRNA==2.8.0

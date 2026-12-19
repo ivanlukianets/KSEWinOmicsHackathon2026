@@ -178,3 +178,36 @@ def test_benchmark_dna_is_unchanged(tmp_path):
     seqs = ["ACGTACGTAC", "TTTTGGGGCC"]
     pd.DataFrame({"guid": ["a", "b"], "sequence": seqs}).to_csv(csv, index=False)
     assert load_benchmark(csv)["sequence"].tolist() == seqs
+
+
+# --- shipping configuration -----------------------------------------------
+# It mutates `structure_specialists.SEED` inside a context manager to average
+# model seeds. These guard the two ways that could go wrong: a leaked global,
+# and a failure path that does not restore it.
+
+def test_shipping_restores_module_seed():
+    from ires.data import load_train
+    from ires.models import structure_specialists as ss
+    from ires.models import two_stage_struct_ship
+
+    train = load_train().head(120)
+    test = train[["guid", "sequence"]].head(20)
+    before = ss.SEED
+    two_stage_struct_ship(train, test, n_seeds=2)
+    assert ss.SEED == before
+
+
+def test_shipping_restores_state_after_failure():
+    from ires.data import load_train
+    from ires.models import structure_specialists as ss
+    from ires.models import two_stage_struct_ship
+
+    train = load_train().head(120)
+    bad = train[["guid", "sequence"]].head(20).assign(sequence=None)
+    seed_before, factory_before = ss.SEED, ss._lgbm_s1
+    try:
+        two_stage_struct_ship(train, bad)
+    except Exception:
+        pass
+    assert ss.SEED == seed_before
+    assert ss._lgbm_s1 is factory_before
