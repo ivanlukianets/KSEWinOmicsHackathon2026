@@ -74,8 +74,13 @@ def predict_fn(
     n_seeds: int = N_SEEDS,
     **kw,
 ) -> pd.DataFrame:
-    """Conforms to `ires.validation.PredictFn`. Set `floor_pad=0, n_seeds=1`
-    to recover the plain structure model exactly."""
+    """Conforms to `ires.validation.PredictFn`.
+
+    `floor_pad=0, n_seeds=1` recovers `structure_specialists.predict_fn` under
+    `BASE` bit-for-bit -- that is, with the detector and XGBoost stage 2 still
+    on, because those are already on main. It is NOT `two_stage_struct_cc`,
+    which has both off.
+    """
     cfg = {**BASE, **kw}
     original = ss.SEED
     total = None

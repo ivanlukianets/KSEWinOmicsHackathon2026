@@ -55,8 +55,11 @@ managers. Verified:
   every other model is bit-identical;
 - `SEED` and the stage-1 factories are restored after a normal run **and after a forced failure**;
 - both are now regression-tested in `tests/test_submission.py`;
-- `floor_pad=0, n_seeds=1` reproduces the unwrapped structure model exactly, so the `base` arm
-  above runs through the same code path as the shipping arm.
+- `floor_pad=0, n_seeds=1` reproduces **`structure_specialists.predict_fn(use_xgb=True,
+  cross_cell_w=0.25, detector_gamma=0.25)`** bit-for-bit — verified, max diff 0.00e+00. That is
+  the `base` arm, so it runs through the same code path as the shipping arm.
+  It is **not** `two_stage_struct_cc`, which is a different model (`use_xgb=False`,
+  `detector_gamma=0`); those differ by 0.308 on a 50-row sample, as they should.
 
 Dry run, 400 rows, warm structure cache, 2 cores: **104 s**, output finite and strictly positive,
 schema matching the template. The ViennaRNA fold is unchanged and still dominates on a real
