@@ -211,3 +211,82 @@ def test_shipping_restores_state_after_failure():
         pass
     assert ss.SEED == seed_before
     assert ss._lgbm_s1 is factory_before
+
+
+# --- positional k-mers (EXP-021) -------------------------------------------
+# posk patches `build_features` in two modules, so it has the same two failure
+# modes as the Tobit swap: a leaked patch, and a failure path that keeps it.
+
+def test_posk_widens_the_feature_block_and_restores_it():
+    from ires.features import kmers as K
+    from ires.models import structure_specialists as ss
+    from ires.models.shipping import _posk_features
+
+    seqs = ["ACGT" * 60, "GGCATTACG" * 20]
+    before = K.build_features(seqs, kmax=4).shape[1]
+    with _posk_features(True):
+        widened = K.build_features(seqs, kmax=4).shape[1]
+        assert ss.build_features is K.build_features, "both modules must be patched"
+    assert widened == before + 323
+    assert K.build_features(seqs, kmax=4).shape[1] == before
+
+
+def test_posk_restores_build_features_after_a_failure():
+    from ires.features import kmers as K
+    from ires.models import structure_specialists as ss
+    from ires.models.shipping import _posk_features
+
+    k_before, ss_before = K.build_features, ss.build_features
+    try:
+        with _posk_features(True):
+            raise RuntimeError("boom")
+    except RuntimeError:
+        pass
+    assert K.build_features is k_before
+    assert ss.build_features is ss_before
+
+
+def test_posk_disabled_is_a_no_op():
+    from ires.features import kmers as K
+    from ires.models.shipping import _posk_features
+
+    before = K.build_features
+    with _posk_features(False):
+        assert K.build_features is before
+    assert K.build_features is before
+
+
+def test_shipping_without_posk_matches_the_structure_model_exactly():
+    """The docstring's claim, enforced: the wrapper adds nothing when every
+    switch is off."""
+    import numpy as np
+
+    from ires.data import load_train
+    from ires.models import structure_specialists as ss
+    from ires.models import two_stage_struct_ship
+    from ires.models.shipping import BASE
+
+    train = load_train().head(140)
+    test = train[["guid", "sequence"]].head(24)
+    wrapped = two_stage_struct_ship(train, test, floor_pad=0.0, n_seeds=1, use_posk=False)
+    direct = ss.predict_fn(train, test, **BASE)
+    for col in wrapped.columns:
+        if col == "guid":
+            assert (wrapped[col].to_numpy() == direct[col].to_numpy()).all()
+        else:
+            np.testing.assert_allclose(wrapped[col], direct[col], rtol=1e-12)
+
+
+def test_shipping_with_posk_is_deterministic():
+    import numpy as np
+
+    from ires.data import load_train
+    from ires.models import two_stage_struct_ship
+
+    train = load_train().head(140)
+    test = train[["guid", "sequence"]].head(24)
+    a = two_stage_struct_ship(train, test, n_seeds=2)
+    b = two_stage_struct_ship(train, test, n_seeds=2)
+    for col in a.columns:
+        if col != "guid":
+            np.testing.assert_allclose(a[col], b[col], rtol=1e-12)
