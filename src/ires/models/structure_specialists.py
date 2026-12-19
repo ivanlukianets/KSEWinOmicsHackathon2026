@@ -21,13 +21,13 @@ from functools import partial
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import ExtraTreesRegressor, HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier, ExtraTreesRegressor, HistGradientBoostingRegressor
 
 from ..features.kmers import build_features, handcrafted, kmer_matrix, knn_transfer
 from ..features.structure import load_structure_features
 from ..scoring import CELL_TYPES, KAPPA
 from ..validation import SEED
-from .two_stage import knn_loo
+from .two_stage import _z, knn_loo
 
 try:
     from lightgbm import LGBMRegressor
@@ -158,6 +158,7 @@ def predict_fn(
     use_xgb: bool = False,
     cross_cell_w: float = 0.0,
     cells: tuple[str, ...] = CELL_TYPES,
+    detector_gamma: float = 0.0,
 ) -> pd.DataFrame:
     """Fit per-cell two-stage structure specialists on `train`, predict `test` ratios."""
     warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
@@ -225,6 +226,27 @@ def predict_fn(
             + 0.25 * m1_hs_h.predict(np.hstack([x_hs_te, f_te]))
             + 0.50 * m1_ks_l.predict(np.hstack([x_ks_te, f_te]))
         )
+
+        # A balanced binary detector blended into stage 1 in z-space, then
+        # rescaled to stage 1's own mean and spread so the gate quantiles keep
+        # their meaning. Block 1 is AUPRC -- it pays for active-against-inactive
+        # ordering, which a squared loss over mostly-inactive rows does not
+        # optimise. Stiven's EXP-009 found the optimum near 0.25; pushed to 1.0
+        # it gives up 3.8 points, which is what ADR-0010 had measured.
+        if detector_gamma > 0:
+            lab = (y[ok] > 0).astype(int)
+            if 0 < lab.sum() < len(lab):
+                feats_tr, feats_te = np.hstack([x_hs_tr, f_tr]), np.hstack([x_hs_te, f_te])
+                clf = HistGradientBoostingClassifier(
+                    max_iter=300, learning_rate=0.06, max_leaf_nodes=15,
+                    min_samples_leaf=20, l2_regularization=1.0,
+                    class_weight="balanced", random_state=SEED,
+                ).fit(feats_tr[ok], lab)
+                m_tr, m_te = clf.decision_function(feats_tr), clf.decision_function(feats_te)
+                mu, sd = float(np.mean(p1_tr)), float(np.std(p1_tr))
+                p1_tr = mu + sd * _z((1 - detector_gamma) * _z(p1_tr) + detector_gamma * _z(m_tr))
+                mu, sd = float(np.mean(p1_te)), float(np.std(p1_te))
+                p1_te = mu + sd * _z((1 - detector_gamma) * _z(p1_te) + detector_gamma * _z(m_te))
 
         # Stage 2 per-cell specialists (trained on true actives only).
         specs: list[tuple[np.ndarray, np.ndarray]] = []
