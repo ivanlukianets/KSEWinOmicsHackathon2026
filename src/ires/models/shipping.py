@@ -38,6 +38,11 @@ FLOOR_PAD = 0.1
 this: 0.3 gives -0.116 and 0.5 gives -0.423, so do not raise it."""
 
 N_SEEDS = 3
+"""Averaging three model seeds. Not for the CV mean -- EXP-019 measured the
+combination at +0.155 against Tobit alone at +0.143, a difference of +0.012 with
+sd 0.038 over 2/4 seeds, i.e. noise. It is here because the submission is a
+SINGLE DRAW: averaging narrows the spread of the one realisation that gets
+graded, which a cross-validated mean cannot see."""
 BASE = dict(use_xgb=True, cross_cell_w=0.25, detector_gamma=0.25)
 
 
